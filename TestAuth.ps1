@@ -1,0 +1,1 @@
+curl.exe -X GET "https://support.adapei42.fr/apirest.php/Ticket?filter=[['status','NOT IN',['fermé','résolu']]]&limit=10" -H "App-Token: Ag45BOthanW0pOPLaRIAuE2EoSl2TAkoGJo2fhTY" -H "Session-Token: a0htea5lqhj5ov6gthte660bm2"

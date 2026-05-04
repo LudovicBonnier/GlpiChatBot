@@ -1,0 +1,493 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Chatbot GLPI - Adapei 42</title>
+    <link rel="icon" href="{{ url_for('static', filename='favicon.ico') }}" type="image/x-icon">
+    <style>
+        :root {
+            /* Couleurs Adapei 42 */
+            --adapei-blue: #0056A3;
+            --adapei-light-blue: #6BA3C8;
+            --adapei-white: #FFFFFF;
+            --adapei-light-gray: #F5F5F5;
+            --adapei-dark-gray: #333333;
+            --adapei-text: #444444;
+            --adapei-border: #DDDDDD;
+            --success-color: #28a745;
+            --error-color: #dc3545;
+        }
+
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            font-family: 'Arial', 'Helvetica', sans-serif;
+        }
+
+        body {
+            background-color: var(--adapei-light-gray);
+            color: var(--adapei-text);
+            line-height: 1.6;
+        }
+
+        /* En-tête avec logo Adapei */
+        .header {
+            background-color: var(--adapei-white);
+            padding: 15px 20px;
+            box-shadow: 0 2px 5px rgba(0, 0, 0, 0.1);
+            display: flex;
+            align-items: center;
+            border-bottom: 1px solid var(--adapei-border);
+        }
+
+        .header-logo {
+            height: 60px;
+            margin-right: 15px;
+        }
+
+        .header-title {
+            font-size: 24px;
+            color: var(--adapei-blue);
+            font-weight: bold;
+        }
+
+        .header-subtitle {
+            font-size: 14px;
+            color: var(--adapei-text);
+            margin-left: auto;
+        }
+
+        /* Conteneur principal */
+        .container {
+            max-width: 1000px;
+            margin: 20px auto;
+            padding: 20px;
+            background-color: var(--adapei-white);
+            border-radius: 5px;
+            box-shadow: 0 0 10px rgba(0, 0, 0, 0.05);
+            display: flex;
+            flex-direction: column;
+            height: calc(100vh - 200px);
+        }
+
+        h1 {
+            color: var(--adapei-blue);
+            margin-bottom: 10px;
+            font-size: 22px;
+            text-align: center;
+        }
+
+        .subtitle {
+            text-align: center;
+            color: var(--adapei-text);
+            margin-bottom: 20px;
+            font-style: italic;
+        }
+
+        /* Zone de chat */
+        .chat-container {
+            display: flex;
+            flex-direction: column;
+            flex: 1;
+            overflow: hidden;
+        }
+
+        /* Zone des réponses (scrollable) */
+        .response-area {
+            flex: 1;
+            overflow-y: auto;
+            padding: 15px;
+            background-color: var(--adapei-white);
+            margin-bottom: 20px;
+            border: 1px solid var(--adapei-border);
+            border-radius: 5px;
+        }
+
+        /* Conteneur pour une paire question/réponse */
+        .question-answer-pair {
+            margin-bottom: 20px;
+            padding: 15px;
+            background-color: var(--adapei-light-gray);
+            border-radius: 5px;
+            border-left: 4px solid var(--adapei-blue);
+        }
+
+        .question-answer-pair .question {
+            color: var(--adapei-blue);
+            margin-bottom: 10px;
+            font-weight: bold;
+            font-size: 16px;
+        }
+
+        .answer {
+            margin-left: 0;
+        }
+
+        .answer .query-info {
+            background-color: #E8F4FC;
+            padding: 10px;
+            border-radius: 5px;
+            margin-bottom: 10px;
+            font-family: monospace;
+            white-space: pre-wrap;
+            word-wrap: break-word;
+            border-left: 3px solid var(--adapei-blue);
+        }
+
+        .answer .response-error {
+            color: var(--error-color);
+            background-color: #FDEDEE;
+            padding: 10px;
+            border-radius: 5px;
+        }
+
+        /* Zone de saisie (fixée en bas) */
+        .input-area {
+            display: flex;
+            gap: 10px;
+            padding: 10px 0;
+            border-top: 1px solid var(--adapei-border);
+            background-color: var(--adapei-white);
+        }
+
+        #question-input {
+            flex: 1;
+            padding: 12px 15px;
+            border: 1px solid var(--adapei-border);
+            border-radius: 5px;
+            font-size: 16px;
+            outline: none;
+            transition: border-color 0.3s;
+        }
+
+        #question-input:focus {
+            border-color: var(--adapei-blue);
+        }
+
+        button {
+            padding: 12px 20px;
+            background-color: var(--adapei-blue);
+            color: var(--adapei-white);
+            border: none;
+            border-radius: 5px;
+            cursor: pointer;
+            font-size: 16px;
+            font-weight: bold;
+            transition: background-color 0.3s;
+            white-space: nowrap;
+        }
+
+        button:hover {
+            background-color: var(--adapei-light-blue);
+        }
+
+        button:disabled {
+            background-color: var(--adapei-border);
+            cursor: not-allowed;
+        }
+
+        /* Zone de chargement */
+        .loading {
+            display: none;
+            text-align: center;
+            margin: 10px 0;
+            color: var(--adapei-blue);
+        }
+
+        .spinner {
+            border: 4px solid rgba(0, 86, 163, 0.1);
+            border-radius: 50%;
+            border-top: 4px solid var(--adapei-blue);
+            width: 30px;
+            height: 30px;
+            animation: spin 1s linear infinite;
+            margin: 0 auto 10px;
+        }
+
+        @keyframes spin {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+
+        /* Tableau des tickets */
+        .ticket-table {
+            width: 100%;
+            border-collapse: collapse;
+            margin-top: 10px;
+        }
+
+        .ticket-table th {
+            background-color: var(--adapei-blue);
+            color: var(--adapei-white);
+            padding: 10px;
+            text-align: left;
+            font-weight: bold;
+        }
+
+        .ticket-table td {
+            padding: 10px;
+            border-bottom: 1px solid var(--adapei-border);
+        }
+
+        .ticket-table tr:nth-child(even) {
+            background-color: var(--adapei-light-gray);
+        }
+
+        .ticket-table tr:hover {
+            background-color: #E8F4FC;
+        }
+
+        /* État vide */
+        .empty-state {
+            text-align: center;
+            color: var(--adapei-border);
+            font-style: italic;
+            padding: 20px;
+        }
+
+        /* Pied de page */
+        .footer {
+            text-align: center;
+            margin-top: 20px;
+            padding: 10px;
+            color: var(--adapei-text);
+            font-size: 12px;
+            border-top: 1px solid var(--adapei-border);
+        }
+
+        /* Responsive */
+        @media (max-width: 768px) {
+            .header {
+                flex-direction: column;
+                text-align: center;
+            }
+            .header-logo {
+                margin-right: 0;
+                margin-bottom: 10px;
+            }
+            .input-area {
+                flex-direction: column;
+            }
+            button {
+                width: 100%;
+            }
+            .container {
+                height: auto;
+                min-height: calc(100vh - 200px);
+            }
+        }
+    </style>
+</head>
+<body>
+    <!-- En-tête avec logo Adapei 42 -->
+    <div class="header">
+        <img src="{{ url_for('static', filename='logo-adapei42.png') }}" alt="Logo Adapei 42" class="header-logo">
+        <div>
+            <div class="header-title">Chatbot GLPI</div>
+            <div class="header-subtitle">Association Adapei 42</div>
+        </div>
+    </div>
+
+    <div class="container">
+        <h1>🤖 Assistant GLPI</h1>
+        <p class="subtitle">Posez vos questions sur les tickets GLPI en langage naturel.</p>
+
+        <div class="chat-container">
+            <!-- Zone des réponses (scrollable) -->
+            <div class="response-area" id="responseArea">
+                <div class="empty-state">
+                    Posez une question pour commencer...
+                </div>
+            </div>
+
+            <!-- Zone de chargement -->
+            <div class="loading" id="loading">
+                <div class="spinner"></div>
+                <p>Recherche en cours...</p>
+            </div>
+
+            <!-- Zone de saisie (fixée en bas) -->
+            <div class="input-area">
+                <input type="text" id="question-input" placeholder="Ex: Combien de tickets ouverts pour le service informatique ?" autocomplete="off">
+                <button id="ask-button">Poser la question</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Pied de page -->
+    <div class="footer">
+        © 2026 Adapei 42 | Chatbot développé pour la gestion des tickets GLPI
+    </div>
+
+    <script>
+        const responseArea = document.getElementById('responseArea');
+        const questionInput = document.getElementById('question-input');
+        const askButton = document.getElementById('ask-button');
+        const loadingElement = document.getElementById('loading');
+
+        // Fonction pour ajouter une paire question/réponse
+        function addQuestionAnswerPair(question, response) {
+            // Créer un conteneur pour la paire question/réponse
+            const pairContainer = document.createElement('div');
+            pairContainer.className = 'question-answer-pair';
+
+            // Ajouter la question
+            const questionElement = document.createElement('div');
+            questionElement.className = 'question';
+            questionElement.textContent = `Q: ${question}`;
+            pairContainer.appendChild(questionElement);
+
+            // Créer le conteneur pour la réponse
+            const answerContainer = document.createElement('div');
+            answerContainer.className = 'answer';
+
+            // Ajouter la requête GLPI (si présente)
+            if (response.mistral_query) {
+                const queryInfo = document.createElement('div');
+                queryInfo.className = 'query-info';
+                queryInfo.innerHTML = `<strong>Requête GLPI générée :</strong><br>
+                    Endpoint: ${response.mistral_query.endpoint}<br>
+                    Filtres: ${JSON.stringify(response.mistral_query.filters)}<br>
+                    Limite: ${response.mistral_query.limit}`;
+                answerContainer.appendChild(queryInfo);
+            }
+
+            // Gestion des réponses de type "compte"
+            if (response.count !== undefined) {
+                const countElement = document.createElement('p');
+                countElement.innerHTML = `<strong>Réponse :</strong> ${response.glpi_response}`;
+                countElement.style.fontSize = '16px';
+                countElement.style.color = 'var(--adapei-blue)';
+                answerContainer.appendChild(countElement);
+            }
+            // Gestion des réponses de type "liste de tickets"
+            else if (response.glpi_response) {
+                if (Array.isArray(response.glpi_response) && response.glpi_response.length > 0) {
+                    // Créer un tableau pour les tickets
+                    const table = document.createElement('table');
+                    table.className = 'ticket-table';
+
+                    // En-tête du tableau
+                    const thead = document.createElement('thead');
+                    const headerRow = document.createElement('tr');
+                    ['ID', 'Titre', 'Statut', 'Catégorie', 'Date'].forEach(headerText => {
+                        const th = document.createElement('th');
+                        th.textContent = headerText;
+                        headerRow.appendChild(th);
+                    });
+                    thead.appendChild(headerRow);
+                    table.appendChild(thead);
+
+                    // Corps du tableau
+                    const tbody = document.createElement('tbody');
+                    response.glpi_response.forEach(ticket => {
+                        const row = document.createElement('tr');
+
+                        const idCell = document.createElement('td');
+                        idCell.textContent = ticket.id || 'N/A';
+                        row.appendChild(idCell);
+
+                        const nameCell = document.createElement('td');
+                        nameCell.textContent = ticket.name || 'N/A';
+                        row.appendChild(nameCell);
+
+                        const statusCell = document.createElement('td');
+                        const statusSpan = document.createElement('span');
+                        statusSpan.textContent = ticket.status || 'N/A';
+                        if (ticket.status === 'open' || ticket.status === 'en attente' || ticket.status === 'en cours') {
+                            statusSpan.style.color = 'var(--success-color)';
+                            statusSpan.style.fontWeight = 'bold';
+                        } else if (ticket.status === 'fermé' || ticket.status === 'résolu') {
+                            statusSpan.style.color = 'var(--error-color)';
+                        }
+                        statusCell.appendChild(statusSpan);
+                        row.appendChild(statusCell);
+
+                        const categoryCell = document.createElement('td');
+                        categoryCell.textContent = ticket.itilcategory || 'N/A';
+                        row.appendChild(categoryCell);
+
+                        const dateCell = document.createElement('td');
+                        dateCell.textContent = ticket.date ? new Date(ticket.date).toLocaleString('fr-FR') : 'N/A';
+                        row.appendChild(dateCell);
+
+                        tbody.appendChild(row);
+                    });
+                    table.appendChild(tbody);
+                    answerContainer.appendChild(table);
+                } else if (typeof response.glpi_response === 'object') {
+                    const pre = document.createElement('pre');
+                    pre.textContent = JSON.stringify(response.glpi_response, null, 2);
+                    answerContainer.appendChild(pre);
+                }
+            } else if (response.error) {
+                const errorElement = document.createElement('div');
+                errorElement.className = 'response-error';
+                errorElement.innerHTML = `<strong>Erreur :</strong> ${response.error}`;
+                answerContainer.appendChild(errorElement);
+            }
+
+            // Ajouter la réponse au conteneur
+            pairContainer.appendChild(answerContainer);
+
+            // Ajouter la paire au bas de la zone de réponse
+            responseArea.appendChild(pairContainer);
+
+            // Faire défiler vers le bas pour voir la nouvelle réponse
+            responseArea.scrollTop = responseArea.scrollHeight;
+
+            // Supprimer le message "Posez une question pour commencer..." s'il est présent
+            const emptyState = responseArea.querySelector('.empty-state');
+            if (emptyState) {
+                responseArea.removeChild(emptyState);
+            }
+        }
+
+        // Fonction pour envoyer une question
+        async function askQuestion() {
+            const question = questionInput.value.trim();
+            if (!question) return;
+
+            askButton.disabled = true;
+            questionInput.disabled = true;
+            loadingElement.style.display = 'block';
+
+            try {
+                const response = await fetch('http://localhost:5000/ask', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                    },
+                    body: JSON.stringify({ question: question })
+                });
+
+                const data = await response.json();
+                addQuestionAnswerPair(question, data);
+            } catch (error) {
+                addQuestionAnswerPair(question, { error: `Erreur de connexion: ${error.message}` });
+            } finally {
+                askButton.disabled = false;
+                questionInput.disabled = false;
+                loadingElement.style.display = 'none';
+                questionInput.value = '';
+                questionInput.focus();
+            }
+        }
+
+        // Écouteurs d'événements
+        askButton.addEventListener('click', askQuestion);
+        questionInput.addEventListener('keypress', (e) => {
+            if (e.key === 'Enter') {
+                askQuestion();
+            }
+        });
+
+        // Scroll automatique vers le bas au chargement
+        window.addEventListener('load', () => {
+            responseArea.scrollTop = responseArea.scrollHeight;
+        });
+    </script>
+</body>
+</html>
